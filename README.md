@@ -256,13 +256,15 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/workbuddy-auto-signin.pl
 
 ---
 
-## ☁️ GitHub Actions 部署（Qoder / Trae / WorkBuddy）
+## ☁️ GitHub Actions 部署（Trae / WorkBuddy；Qoder 暂停）
 
-`checkin_ci.py` 是 CI 专用入口，适合把 **Qoder 国际版 / Qoder CN / Trae CN / WorkBuddy** 放到 GitHub Actions 跑。它不会读取本机安装目录，也不改动本机脚本：
+`checkin_ci.py` 是 CI 专用入口，适合把 **Trae CN / WorkBuddy** 放到 GitHub Actions 跑。它不会读取本机安装目录，也不改动本机脚本：
 
-- Qoder 设备身份：从 `QODER_MACHINE_JSON` 注入（国际版活动接口的风控前置）
 - Trae 登录态：从 `TRAE_STORAGE_B64` 还原到临时 `APPDATA`
 - WorkBuddy 登录态：从 `WORKBUDDY_AUTH_B64` 还原到临时凭据文件
+
+> [!NOTE]
+> **Qoder 签到已暂停**：`checkin_ci.py` 的调度列表里已移除 Qoder 入口，工作流也不再传入 `QODER_*` 环境变量。需要恢复时，把 `main()` 中的 Qoder 行加回 `rows`，并在 `checkin.yml` 取消对应 env 注释即可。
 
 工作流文件：`.github/workflows/checkin.yml`，每天两次定时（北京时间 10:05 与 22:05，第二次用于兜底重试），也支持在 Actions 页面手动触发；每月 1 日自动空提交保活，避免公开仓库 60 天无活动被停用定时任务。
 
@@ -272,21 +274,17 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/workbuddy-auto-signin.pl
 
 | Secret | 说明 |
 |---|---|
-| `QODER_PAT` | https://qoder.com/account/integrations 创建 PAT；多账号用 `&` 分隔 |
-| `QODERCN_PAT` | https://qoder.cn/account/integrations 创建 PAT |
-| `QODER_MACHINE_JSON` | 本机 Qoder 的 `runtime-info` 输出（裸 JSON 或 base64 均可） |
 | `TRAE_STORAGE_B64` | 本机 Trae CN `storage.json` 的 base64 |
 | `TRAE_DEVICE_ID` | 本机 Trae CN 设备 ID（`tt_net_config.config` 中的 `device_id`）；缺失时 `/claim` 会被风控拒绝 |
 | `WORKBUDDY_AUTH_B64` | 本机 WorkBuddy `workbuddy-desktop.info` 的 base64（未配置则跳过） |
 | `FEISHU_WEBHOOK` | 可选。飞书自定义机器人 Webhook，配置后推送签到卡片 |
 | `FEISHU_SECRET` | 可选。机器人启用「签名校验」时填密钥 |
 
+> Qoder 暂停期间无需配置 `QODER_PAT` / `QODERCN_PAT` / `QODER_MACHINE_JSON`，已配置的保留即可。
+
 Windows PowerShell 导出命令：
 
 ```powershell
-# Qoder 设备身份（把输出整段存入 QODER_MACHINE_JSON）
-& "$env:LOCALAPPDATA\Programs\Qoder\resources\umid\runtime-info.exe"
-
 # Trae 登录态
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:APPDATA\Trae CN\User\globalStorage\storage.json"))
 
@@ -301,7 +299,7 @@ Windows PowerShell 导出命令：
 > - **Trae** 的 access token 约 2 周过期（refresh token 脚本未使用），过期后会返回 `code 1001`，重新登录 Trae CN 后再导出一次 Secret 即可。
 > - **Trae** 的设备 ID 属于下单风控维度，CI 里无法从临时目录自动读取，必须配置 `TRAE_DEVICE_ID`，否则签到接口报 `The submitted order parameters are incorrect`。
 > - **WorkBuddy** 的 access token 约 28 天过期，`signin.py` 不会用 refresh token 续期；到期前重新登录桌面端并更新 `WORKBUDDY_AUTH_B64`。
-> - **Qoder** 的设备身份属于单设备限流维度，密钥变动或签到异常时重新导出 `QODER_MACHINE_JSON`。
+> - **Qoder** 已暂停 CI 签到，本机手动运行不受影响。
 > - Secret 更新后无需改代码，下一次定时即可生效。
 
 ### 飞书通知（可选）

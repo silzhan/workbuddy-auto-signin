@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""GitHub Actions 专用签到入口：Qoder 国际版 / Qoder CN / Trae CN / WorkBuddy。
+"""GitHub Actions 专用签到入口：Trae CN / WorkBuddy（Qoder 暂停）。
 
 不读取本机安装目录，也不修改本机签到脚本：
 - Qoder 设备身份：从 QODER_MACHINE_JSON（runtime-info 输出，裸 JSON 或 base64）注入
@@ -307,11 +307,10 @@ def write_summary(rows):
 
 def main():
     started = datetime.now()
-    log("[%s] [ci] 开始签到：Qoder / Qoder CN / Trae CN / WorkBuddy"
+    log("[%s] [ci] 开始签到：Trae CN / WorkBuddy（Qoder 暂停中）"
         % started.strftime("%Y-%m-%d %H:%M:%S"))
 
     rows = [
-        ("Qoder / Qoder CN", *_run("Qoder", run_qoder)),
         ("Trae CN", *_run("Trae CN", run_trae)),
         ("WorkBuddy", *_run("WorkBuddy", run_workbuddy)),
     ]
