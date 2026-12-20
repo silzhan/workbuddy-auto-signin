@@ -151,10 +151,28 @@ def run_trae():
     return trae_checkin.main()
 
 
+def workbuddy_credential_encrypted(raw):
+    """凭据的 accessToken 是否为客户端加密信封（sym-v1）。
+
+    解密要拉起本机客户端运行时，而 Actions 跑在 Linux 上，没有可用的 exe；
+    这类凭据只能在本机客户端所在机器上签到，CI 里如实跳过而不是报失败。
+    """
+    try:
+        payload = json.loads(base64.b64decode((raw or "").strip()).decode("utf-8-sig"))
+    except Exception:
+        return False
+    token = (payload.get("auth") or {}).get("accessToken")
+    return isinstance(token, dict) and token.get("$wbEncrypted") == 1
+
+
 def run_workbuddy():
     raw = os.environ.get("WORKBUDDY_AUTH_B64", "").strip()
     if not raw:
         log("[ci] 未配置 WORKBUDDY_AUTH_B64，跳过 WorkBuddy")
+        return None
+    if workbuddy_credential_encrypted(raw):
+        log("[ci] WORKBUDDY_AUTH_B64 是客户端加密凭据，解密需本机客户端运行时，"
+            "CI 无法解密，跳过 WorkBuddy（请在本机定时任务里签到）")
         return None
     try:
         path = materialize_workbuddy_auth(raw)

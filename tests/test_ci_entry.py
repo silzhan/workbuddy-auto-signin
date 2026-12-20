@@ -108,6 +108,26 @@ class WorkBuddyAuthTests(unittest.TestCase):
         os.environ.pop("WORKBUDDY_AUTH_B64", None)
         self.assertIsNone(checkin_ci.run_workbuddy())
 
+    def test_encrypted_credential_skips_instead_of_failing(self):
+        payload = {"auth": {"accessToken": {"$wbEncrypted": 1, "envelope": "e30="}},
+                   "account": {"uid": "u1"}}
+        raw = base64.b64encode(json.dumps(payload).encode()).decode()
+        os.environ["WORKBUDDY_AUTH_B64"] = raw
+        self.addCleanup(os.environ.pop, "WORKBUDDY_AUTH_B64", None)
+
+        self.assertTrue(checkin_ci.workbuddy_credential_encrypted(raw))
+        self.assertIsNone(checkin_ci.run_workbuddy())
+
+    def test_plaintext_credential_is_not_treated_as_encrypted(self):
+        payload = {"auth": {"accessToken": "plain-token"}, "account": {"uid": "u1"}}
+        raw = base64.b64encode(json.dumps(payload).encode()).decode()
+        self.assertFalse(checkin_ci.workbuddy_credential_encrypted(raw))
+
+    def test_encrypted_detection_ignores_bad_input(self):
+        self.assertFalse(checkin_ci.workbuddy_credential_encrypted(""))
+        self.assertFalse(checkin_ci.workbuddy_credential_encrypted(
+            base64.b64encode(b"nope").decode()))
+
 
 class SummaryTests(unittest.TestCase):
     def test_writes_markdown_when_env_set(self):
