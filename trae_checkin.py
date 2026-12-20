@@ -99,9 +99,27 @@ def scan_targets() -> list:
     return uniq
 
 
+def _expires_at(auth: dict) -> datetime:
+    """登录态的 expiredAt（UTC），解析不了时视为最早，便于让新鲜的那份胜出"""
+    raw = auth.get("expiredAt")
+    try:
+        return datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return datetime.min
+
+
+def _identity(auth: dict) -> str:
+    """账号标识：同一账号在不同客户端 userId 相同、token 不同"""
+    return str(auth.get("userId") or auth.get("token") or "")
+
+
 def load_accounts() -> list:
-    """从各客户端 storage.json 读取账号，按 token 去重"""
-    accounts, seen = [], set()
+    """从各客户端 storage.json 读取账号，按账号去重，保留登录态最新的那份
+
+    同一账号可能同时登录 Trae CN 和 TRAE SOLO CN，积分互通，签一次即可；
+    两份登录态过期时间常不同，取较新的，避免被过期的那份拖成失败。
+    """
+    accounts, seen = [], {}
     for name, path, _ in scan_targets():
         try:
             if not path.exists():
@@ -113,17 +131,26 @@ def load_accounts() -> list:
                 log(f"跳过 [{name}]：storage.json 中无登录态")
                 continue
             auth = decrypt_auth(enc)
-            token = auth.get("token")
-            if not token:
+            if not auth.get("token"):
                 log(f"ERROR: [{name}] 登录态中无 token，请重新登录")
                 continue
-            if token in seen:
-                continue
-            seen.add(token)
-            accounts.append((name, auth))
         except Exception as e:
             log(f"ERROR: 解析 [{name}] 失败：{e}")
-    return accounts
+            continue
+
+        key = _identity(auth)
+        kept = seen.get(key)
+        if kept is None:
+            seen[key] = (name, auth)
+            accounts.append(key)
+            continue
+        if _expires_at(auth) > _expires_at(kept[1]):
+            log(f"跳过 [{name}]：与 [{kept[0]}] 同一账号，使用后者较新的登录态")
+            seen[key] = (name, auth)
+        else:
+            log(f"跳过 [{name}]：与 [{kept[0]}] 同一账号，已有较新的登录态")
+    return [seen[key] for key in accounts]
+
 
 
 
@@ -208,6 +235,10 @@ def checkin_api(name: str, auth: dict, device_id: str) -> bool:
     if status.get("checked_in"):
         log(f"[{name}] (API) 今日已签到，当前积分：{status.get('credits')}")
         return True
+    # code 1001 是登录态失效，不是活动不可用；归到后者会误导成「活动下线」
+    if status.get("code") == 1001:
+        log(f"[{name}] 登录态已失效（HTTP 鉴权失败），请重新登录客户端并重新导出登录态")
+        return False
     if not status.get("enable"):
         log(f"[{name}] 签到不可用：{json.dumps(status, ensure_ascii=False)[:200]}")
         return False

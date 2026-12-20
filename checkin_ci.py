@@ -191,7 +191,7 @@ class _Tee:
 
 def _digest(output):
     """从签到日志里挑出结论行（成功/失败/余额/错误）。"""
-    keywords = ("✅", "❌", "⚠️", "余额", "签到不可用", "ERROR")
+    keywords = ("✅", "❌", "⚠️", "余额", "签到不可用", "登录态", "ERROR")
     lines = []
     for line in output.splitlines():
         line = line.strip()
