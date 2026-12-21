@@ -218,6 +218,22 @@ def unwrap(resp: dict) -> dict:
     return resp
 
 
+def reward_text(status: dict) -> str:
+    """签到奖励文案：credits 是每日可领额度，不是账户余额
+
+    客户端文案为「每日领 {credits} 积分」「升级每日多领 {extra_credits}」，
+    接口不返回余额，措辞必须写「今日奖励」以免被读成累计积分。
+    """
+    credits = status.get("credits")
+    if credits is None:
+        return "今日奖励：?"
+    text = f"今日奖励：{credits}"
+    extra = status.get("extra_credits")
+    if isinstance(extra, int) and extra > 0:
+        text += f"（会员另加 {extra}）"
+    return text
+
+
 def checkin_api(name: str, auth: dict, device_id: str) -> bool:
     """HTTP API 签到，成功返回 True"""
     token = auth["token"]
@@ -233,7 +249,7 @@ def checkin_api(name: str, auth: dict, device_id: str) -> bool:
         return False
 
     if status.get("checked_in"):
-        log(f"[{name}] (API) 今日已签到，当前积分：{status.get('credits')}")
+        log(f"[{name}] (API) 今日已签到，{reward_text(status)}")
         return True
     # code 1001 是登录态失效，不是活动不可用；归到后者会误导成「活动下线」
     if status.get("code") == 1001:
@@ -252,7 +268,7 @@ def checkin_api(name: str, auth: dict, device_id: str) -> bool:
     if claim.get("code") == 0:
         try:
             after = unwrap(api(f"{API_BASE}/status", token, region, device_id))
-            log(f"[{name}] (API) 签到成功，当前积分：{after.get('credits', '?')}")
+            log(f"[{name}] (API) 签到成功，{reward_text(after)}")
         except Exception:
             log(f"[{name}] (API) 签到成功")
         return True

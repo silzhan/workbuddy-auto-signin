@@ -18,6 +18,7 @@ import hmac
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -207,14 +208,20 @@ class _Tee:
         self._stream.flush()
 
 
+_LOG_PREFIX = re.compile(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\]\s*")
+
+
 def _digest(output):
-    """从签到日志里挑出结论行（成功/失败/余额/错误）。"""
-    keywords = ("✅", "❌", "⚠️", "余额", "签到不可用", "登录态", "ERROR")
+    """从签到日志里挑出结论行（成功/失败/奖励/错误）。
+
+    卡片标题已带日期，行首时间戳统一剥掉，避免同一信息显示两遍。
+    """
+    keywords = ("✅", "❌", "⚠️", "余额", "积分", "今日奖励", "签到不可用", "登录态", "ERROR")
     lines = []
     for line in output.splitlines():
         line = line.strip()
         if line and any(keyword in line for keyword in keywords):
-            lines.append(line)
+            lines.append(_LOG_PREFIX.sub("", line))
     return lines[:20]
 
 

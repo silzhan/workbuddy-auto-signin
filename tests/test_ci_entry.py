@@ -129,6 +129,31 @@ class WorkBuddyAuthTests(unittest.TestCase):
             base64.b64encode(b"nope").decode()))
 
 
+class DigestTests(unittest.TestCase):
+    def test_keeps_trae_credit_line(self):
+        output = (
+            "[2026-12-20 18:10:38] 跳过 [TRAE SOLO CN]：未找到 /tmp/x/storage.json\n"
+            "[2026-12-20 18:10:40] [Trae CN] (API) 签到成功，今日奖励：50（会员另加 100）\n"
+        )
+        self.assertEqual(
+            checkin_ci._digest(output),
+            ["[Trae CN] (API) 签到成功，今日奖励：50（会员另加 100）"],
+        )
+
+    def test_keeps_already_checked_in_line(self):
+        line = "[2026-12-20 18:10:40] [Trae CN] (API) 今日已签到，今日奖励：50"
+        self.assertEqual(checkin_ci._digest(line), ["[Trae CN] (API) 今日已签到，今日奖励：50"])
+
+    def test_strips_log_timestamp(self):
+        self.assertEqual(
+            checkin_ci._digest("[2026-12-20 18:10:40] ERROR: boom"),
+            ["ERROR: boom"],
+        )
+
+    def test_drops_unrelated_progress_lines(self):
+        self.assertEqual(checkin_ci._digest("开始签到\n[ci] 用时 2s\n"), [])
+
+
 class SummaryTests(unittest.TestCase):
     def test_writes_markdown_when_env_set(self):
         with tempfile.TemporaryDirectory() as temp:
